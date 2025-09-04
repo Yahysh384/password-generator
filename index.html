@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سازنده رمز قوی – تک‌فایل با تم‌ها</title>
+<style>
+:root{
+  --bg:#f8fafc; --fg:#0f172a; --card:#ffffff; --muted:#e2e8f0; --btn:#0f172a; --btn-fg:#ffffff;
+}
+*{box-sizing:border-box}
+body{margin:0; font-family: Vazirmatn, Inter, sans-serif; background:var(--bg); color:var(--fg);}
+.container{max-width:720px;margin:24px auto;padding:16px}
+.card{background:var(--card); border-radius:16px; box-shadow:0 6px 24px rgba(0,0,0,.08); padding:20px}
+h1{margin:0 0 12px; font-size:22px}
+.row{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+label{display:inline-flex; align-items:center; gap:8px}
+input[type=number]{width:84px; padding:6px 8px; border-radius:10px; border:1px solid var(--muted); background:#fff}
+select{padding:8px 10px; border-radius:12px; border:1px solid var(--muted)}
+button{border:none; border-radius:12px; padding:10px 14px; background:var(--btn); color:var(--btn-fg); cursor:pointer}
+button.secondary{background:transparent;color:var(--fg); border:1px solid var(--muted)}
+.password{display:flex; justify-content:space-between; align-items:center; background:var(--muted); padding:8px 12px; border-radius:12px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace}
+.list{display:grid; gap:8px; margin-top:10px}
+small{opacity:.7}
+
+/* تم‌ها (CSS Variables) */
+.theme-light{--bg:#f8fafc; --fg:#0f172a; --card:#ffffff; --muted:#e2e8f0; --btn:#0f172a; --btn-fg:#ffffff;}
+.theme-dark{--bg:#0b1220; --fg:#e5e7eb; --card:#0f172a; --muted:#1f2937; --btn:#16a34a; --btn-fg:#07110a;}
+.theme-blue{--bg:#e6f0ff; --fg:#0b1a33; --card:#ffffff; --muted:#d9e6ff; --btn:#1d4ed8; --btn-fg:#ffffff;}
+.theme-purple{--bg:#f5f0ff; --fg:#27104a; --card:#ffffff; --muted:#eadbff; --btn:#7c3aed; --btn-fg:#ffffff;}
+.theme-gradient{--fg:#0f172a; --btn:#111827; --btn-fg:#ffffff;}
+.theme-gradient body, .theme-gradient{background:linear-gradient(135deg,#d9f99d 0%,#a5b4fc 50%,#f0abfc 100%);}
+
+/* ریسپانسیو */
+@media (max-width:480px){ .row>*{flex:1 1 auto} }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>🔐 سازندهٔ رمز قوی <small>— تک‌فایل با تم‌های رنگی</small></h1>
+    <div class="row" style="margin-bottom:8px">
+      <label>طول: <input type="number" id="length" value="12" min="6" max="64"></label>
+      <label>تعداد: <input type="number" id="count" value="5" min="1" max="50"></label>
+      <label>تم:
+        <select id="theme">
+          <option value="light">روشن</option>
+          <option value="dark">تیره</option>
+          <option value="blue">آبی</option>
+          <option value="purple">بنفش</option>
+          <option value="gradient">گرادیانت</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row" style="margin:10px 0">
+      <label><input type="checkbox" id="lower" checked> حروف کوچک</label>
+      <label><input type="checkbox" id="upper" checked> حروف بزرگ</label>
+      <label><input type="checkbox" id="digits" checked> اعداد</label>
+      <label><input type="checkbox" id="symbols" checked> نمادها</label>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <label><input type="checkbox" id="noSimilar"> حذف مشابه‌ها</label>
+      <label><input type="checkbox" id="noRepeat"> عدم تکرار متوالی</label>
+      <label><input type="checkbox" id="requireEach" checked> وجود حداقل یکی از هر گروه</label>
+    </div>
+
+    <div class="row">
+      <button id="btnGen">🎲 تولید</button>
+      <button id="btnCSV" class="secondary">CSV</button>
+      <button id="btnJSON" class="secondary">JSON</button>
+      <button id="btnToggle" class="secondary">👁️ نمایش/مخفی</button>
+    </div>
+
+    <div id="output" class="list"></div>
+  </div>
+</div>
+
+<script>
+// ----- تم‌ها -----
+const THEME_KEY = "passgen_theme_v1";
+const root = document.documentElement;
+const themeSelect = document.getElementById("theme");
+
+function applyTheme(name){
+  document.body.className = "";
+  document.body.classList.add("theme-" + name);
+  localStorage.setItem(THEME_KEY, name);
+}
+(function initTheme(){
+  const saved = localStorage.getItem(THEME_KEY) || "light";
+  themeSelect.value = saved;
+  applyTheme(saved);
+})();
+themeSelect.addEventListener("change", e => applyTheme(e.target.value));
+
+// ----- ژنراتور -----
+const setsBase = {
+  lower: "abcdefghijklmnopqrstuvwxyz",
+  upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  digits: "0123456789",
+  symbols: "!@#$%^&*()_-+=[]{}|:;,.?/~`<>"
+};
+const similarChars = new Set("Il1O0B8S5Z2".split(""));
+function secureRandomInt(max){
+  const rand32 = new Uint32Array(1);
+  const maxUint = 0xffffffff, limit = Math.floor(maxUint / max) * max;
+  let r; do { crypto.getRandomValues(rand32); r = rand32[0]; } while (r >= limit);
+  return r % max;
+}
+function pick(pool){ return pool[secureRandomInt(pool.length)]; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=secureRandomInt(i+1); [a[i],a[j]]=[a[j],a[i]];} return a; }
+function buildPool(opts){
+  let pools = [];
+  if (opts.lower) pools.push(setsBase.lower);
+  if (opts.upper) pools.push(setsBase.upper);
+  if (opts.digits) pools.push(setsBase.digits);
+  if (opts.symbols) pools.push(setsBase.symbols);
+  if (opts.noSimilar) pools = pools.map(s => [...s].filter(c => !similarChars.has(c)).join(""));
+  return { pools, pool: pools.join("") };
+}
+function generatePassword(opts){
+  const { pools, pool } = buildPool(opts);
+  if (!pool) return "";
+  const L = opts.length;
+  const chars = [];
+  if (opts.requireEach) pools.forEach(s => chars.push(pick(s)));
+  while (chars.length < L){
+    const c = pick(pool);
+    if (opts.noRepeat && chars.length && chars[chars.length-1] === c) continue;
+    chars.push(c);
+  }
+  return shuffle(chars).slice(0,L).join("");
+}
+
+let last = [], hidden = false;
+function render(list){
+  last = list;
+  const out = document.getElementById("output");
+  out.innerHTML = "";
+  list.forEach(pwd => {
+    const row = document.createElement("div");
+    row.className = "password";
+    const span = document.createElement("span");
+    span.textContent = hidden ? "•".repeat(pwd.length) : pwd;
+    span.dataset.real = pwd;
+    const copy = document.createElement("button");
+    copy.className="secondary"; copy.textContent="📋 کپی";
+    copy.onclick = () => navigator.clipboard.writeText(pwd);
+    row.appendChild(span); row.appendChild(copy); out.appendChild(row);
+  });
+}
+function opts(){
+  return {
+    lower: lower.checked, upper: upper.checked, digits: digits.checked, symbols: symbols.checked,
+    noSimilar: noSimilar.checked, noRepeat: noRepeat.checked, requireEach: requireEach.checked,
+    length: parseInt(length.value||12)
+  };
+}
+function generateMany(){
+  const count = Math.min(100, Math.max(1, parseInt(document.getElementById("count").value||5)));
+  const o = opts(); const arr = [];
+  for(let i=0;i<count;i++) arr.push(generatePassword(o));
+  render(arr);
+}
+document.getElementById("btnGen").onclick = generateMany;
+document.getElementById("btnCSV").onclick = ()=>{
+  if(!last.length) return;
+  const blob = new Blob([last.join("\n")], {type:"text/csv"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download="passwords.csv"; a.click();
+};
+document.getElementById("btnJSON").onclick = ()=>{
+  if(!last.length) return;
+  const blob = new Blob([JSON.stringify(last,null,2)], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download="passwords.json"; a.click();
+};
+document.getElementById("btnToggle").onclick = ()=>{
+  hidden = !hidden;
+  document.querySelectorAll("#output .password span").forEach(el=>{
+    el.textContent = hidden ? "•".repeat(el.dataset.real.length) : el.dataset.real;
+  });
+};
+
+// تولید اولیه
+generateMany();
+</script>
+</body>
+</html>
